@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN" data-snapshot="snapshot.json">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f4f6f8">
+  <title>选股工作台 · A 股与港股通</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./screen.js?v=3"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="选股工作台首页">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>选股工作台</span>
+      </a>
+      <div class="header-actions">
+        <span id="freshness" class="freshness"><i></i><span>正在读取数据</span></span>
+        <button type="button" id="refresh" class="button primary"><span class="sync-icon" aria-hidden="true">↻</span><span>刷新快照</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="heading">
+      <div>
+        <h1>股票筛选</h1>
+        <p>沪深京 A 股 · 沪深港股通</p>
+      </div>
+      <button type="button" class="button subtle" id="open-method">查看数据口径 <span aria-hidden="true">↗</span></button>
+    </section>
+
+    <section class="metrics" aria-label="当前数据概览">
+      <div class="metric benchmark">
+        <div class="metric-label"><span class="pulse" aria-hidden="true"></span>中国十年期国债收益率</div>
+        <div class="metric-value" id="bond-rate">—</div>
+        <div class="metric-note" id="bond-date">等待数据</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">股息率门槛</div>
+        <div class="metric-value" id="required-dividend">—</div>
+        <div class="metric-note">十年期国债收益率 + 3 个百分点</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">股票范围</div>
+        <div class="metric-value" id="universe-count">—</div>
+        <div class="metric-note" id="universe-split">A 股与港股通</div>
+      </div>
+      <div class="metric result-metric">
+        <div class="metric-label">符合条件</div>
+        <div class="metric-value" id="matched-count">—</div>
+        <div class="metric-note" id="unknown-count">等待筛选</div>
+      </div>
+    </section>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+
+    <div class="workspace">
+      <aside class="rules panel" aria-labelledby="rules-title">
+        <h2 id="rules-title">选股规则</h2>
+        <div class="rules-group">
+          <h3>基础条件</h3>
+          <div class="rule">
+            <div><strong>资产负债率</strong><span>最新一期财报</span></div>
+            <b>≤ 70%</b>
+          </div>
+          <div class="rule">
+            <div><strong>毛利率</strong><span>最近三个财年 · 逐年</span></div>
+            <b>≥ 30%</b>
+          </div>
+        </div>
+        <div class="rules-group extra">
+          <h3>当 PB &gt; 3 倍时</h3>
+          <div class="rule">
+            <div><strong>ROE</strong><span>最近三个财年 · 逐年</span></div>
+            <b>&gt; 15%</b>
+          </div>
+        </div>
+        <div class="rules-group dividends">
+          <h3>股息率条件 · 全部股票</h3>
+          <div class="rule">
+            <div><strong>股息率</strong><span>最近三个自然年 · 逐年</span></div>
+            <b id="sidebar-dividend">国债 + 3%</b>
+          </div>
+        </div>
+      </aside>
+
+      <section class="results panel" aria-labelledby="results-title">
+        <div class="result-top">
+          <div class="title-with-count"><h2 id="results-title">筛选结果</h2><span id="result-count" class="count-chip">0</span></div>
+          <button type="button" id="export" class="button outline" disabled><span aria-hidden="true">↓</span> 导出 CSV</button>
+        </div>
+        <div class="controls">
+          <div class="segments" id="market-controls" aria-label="市场范围">
+            <button type="button" data-market="all" aria-pressed="true">全部市场</button>
+            <button type="button" data-market="A" aria-pressed="false">A 股</button>
+            <button type="button" data-market="HK" aria-pressed="false">港股通</button>
+          </div>
+          <div class="view-controls">
+            <select id="status-filter" aria-label="筛选结果状态">
+              <option value="pass">符合条件</option>
+              <option value="unknown">资料不足</option>
+              <option value="fail">不符合</option>
+              <option value="all">全部状态</option>
+            </select>
+            <label class="search"><span aria-hidden="true"></span><input type="search" id="query" placeholder="搜索名称或代码" aria-label="搜索股票名称或代码"></label>
+          </div>
+        </div>
+        <div class="table-area" tabindex="0" aria-label="股票筛选结果表">
+          <table id="result-table">
+            <thead><tr>
+              <th scope="col"><button data-sort="code">股票 <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button data-sort="pb">PB <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button data-sort="debt">负债率 <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button data-sort="gross">三年最低毛利率 <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button data-sort="roe">三年最低 ROE <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button data-sort="dividend">三年最低股息率 <span aria-hidden="true">↕</span></button></th>
+              <th scope="col">状态</th>
+            </tr></thead>
+            <tbody id="stock-rows"></tbody>
+          </table>
+          <div id="empty" class="empty" hidden>
+            <span class="empty-glyph" aria-hidden="true">⌕</span>
+            <strong id="empty-title">正在读取行情快照</strong>
+            <p id="empty-text"></p>
+          </div>
+        </div>
+        <div class="pagination">
+          <span id="page-description">0 条记录</span>
+          <div class="pages">
+            <button class="button outline square" type="button" id="prev" aria-label="上一页">‹</button>
+            <span id="page-number">1 / 1</span>
+            <button class="button outline square" type="button" id="next" aria-label="下一页">›</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span>数据来源</span>
+      <a href="https://data.eastmoney.com/" target="_blank" rel="noopener noreferrer">东方财富财报</a>
+      <a href="https://gu.qq.com/" target="_blank" rel="noopener noreferrer">腾讯行情</a>
+      <a href="https://yield.chinabond.com.cn/cbweb-mn/yield_main?locale=zh_CN" target="_blank" rel="noopener noreferrer">中债</a>
+    </footer>
+  </main>
+
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="dialog-head"><div><div class="dialog-subtitle" id="detail-code"></div><h2 id="detail-title"></h2></div><button class="button outline square close" type="button" aria-label="关闭">×</button></div>
+    <div class="dialog-body" id="detail-body"></div>
+  </dialog>
+
+  <dialog id="method" aria-labelledby="method-title">
+    <div class="dialog-head"><h2 id="method-title">数据与计算口径</h2><button class="button outline square close" type="button" aria-label="关闭">×</button></div>
+    <div class="dialog-body methodology">
+      <dl>
+        <dt>股票范围与 PB</dt>
+        <dd>使用沪、深、北交易所 A 股名单，以及上交所和深交所南向港股通股票名单的并集。A 股和同公司 H 股按各自代码分别筛选。PB 取同步时的腾讯行情快照。</dd>
+        <dt>负债率、毛利率与 ROE</dt>
+        <dd>资产负债率取最新一期可用财报。毛利率与 ROE 按最近三个连续已披露财年逐年核验。A 股采用加权平均 ROE，港股采用数据源的平均股东权益回报率。</dd>
+        <dt>股息率与国债门槛</dt>
+        <dd>年度股息率等于该年税前现金分红总额除以最近一个交易日的行情总市值，再乘以 100%。按除权日归年，三个年份共用同一个市值。A 股采用实施分红记录所载股本，港股按除权日或此前最近披露的股本估算现金分红总额。港股非港币分红优先采用公告中的港币等值，其次使用除权日或此前最近可用的参考汇率。全部股票最近三个完整自然年的股息率须逐年达到中债最近公布的十年期国债收益率加 3 个百分点。</dd>
+        <dt>资料状态</dt>
+        <dd>规则涉及的数值缺失且没有可确认的不符合项时，标为资料不足。</dd>
+      </dl>
+    </div>
+  </dialog>
+</body>
+</html>
